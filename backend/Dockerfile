@@ -12,7 +12,7 @@
 # ---------------------------------------------------------------------------
 # Stage 1: Build mit Gradle 8.14.3 / JDK 21
 # ---------------------------------------------------------------------------
-FROM gradle:8.14.3-jdk21 AS build
+FROM gradle:9.9.3-jdk21 AS build
 WORKDIR /workspace
 
 # Gradle-Konfiguration zuerst kopieren, damit der Dependency-Layer gecacht wird
