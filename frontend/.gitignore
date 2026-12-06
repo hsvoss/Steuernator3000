@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+*.local
+.env.local
+.env.*.local
+
+# Generiert aus ../api/openapi.yaml (npm run generate:api) – nicht einchecken (ADR 0001)
+src/api/generated/
