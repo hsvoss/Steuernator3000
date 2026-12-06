@@ -10,7 +10,7 @@
 # ---------------------------------------------------------------------------
 # Stage 1: Build mit Node 22
 # ---------------------------------------------------------------------------
-FROM node:22-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /src/frontend
 
 COPY frontend/package.json frontend/package-lock.json ./
