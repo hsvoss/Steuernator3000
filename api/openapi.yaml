@@ -1,0 +1,672 @@
+openapi: 3.0.3
+info:
+  title: Steuernator3000 API
+  version: 1.0.0
+  description: |
+    Brutto-Netto-Berechnung für Arbeitnehmer in Deutschland.
+
+    * Lohnsteuer, Solidaritätszuschlag und Bemessungsgrundlage der Kirchensteuer werden
+      centgenau nach dem Programmablaufplan (PAP) des BMF berechnet.
+    * Sozialversicherungsbeiträge werden nach SGB IV/V/VI/XI/III berechnet.
+
+    Konventionen:
+    * Alle Geldbeträge sind **Ganzzahlen in Cent** (`int64`). Keine Gleitkommazahlen für Geld.
+    * Prozentsätze sind Dezimalzahlen in Prozent (z. B. `2.9` = 2,9 %).
+    * Fehler werden als RFC 9457 Problem Details geliefert.
+  contact:
+    name: Steuernator3000
+  license:
+    name: Proprietary
+servers:
+  - url: http://localhost:8080
+    description: Lokale Entwicklung
+tags:
+  - name: Calculation
+    description: Brutto-Netto-Berechnungen
+  - name: Metadata
+    description: Unterstützte Jahre und Rechengrößen
+
+paths:
+  /api/v1/calculations/net-salary:
+    post:
+      tags: [Calculation]
+      operationId: calculateNetSalary
+      summary: Berechnet Netto und Auszahlungsbetrag aus einem Bruttogehalt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NetSalaryRequest'
+      responses:
+        '200':
+          description: Berechnungsergebnis
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NetSalaryResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
+  /api/v1/calculations/net-salary/curve:
+    post:
+      tags: [Calculation]
+      operationId: calculateNetSalaryCurve
+      summary: Berechnet Netto und Abzüge über einen Bereich von Jahresbruttogehältern (für Diagramme)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NetSalaryCurveRequest'
+      responses:
+        '200':
+          description: Kurvenpunkte, Beträge jeweils pro Monat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NetSalaryCurve'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
+  /api/v1/years:
+    get:
+      tags: [Metadata]
+      operationId: listSupportedYears
+      summary: Listet die Abrechnungsjahre und ihre Verfügbarkeit
+      responses:
+        '200':
+          description: Liste der Jahre
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/YearInfo'
+
+  /api/v1/years/{year}/parameters:
+    get:
+      tags: [Metadata]
+      operationId: getYearParameters
+      summary: Liefert die Rechengrößen der Sozialversicherung und Steuer für einen Monat eines Jahres
+      parameters:
+        - name: year
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 2020
+            maximum: 2027
+        - name: month
+          in: query
+          required: false
+          description: Monat 1–12. Standard 12 (Rechtsstand zum Jahresende).
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 12
+      responses:
+        '200':
+          description: Rechengrößen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/YearParameters'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  responses:
+    BadRequest:
+      description: Ungültige Eingabe (Schema-Validierung)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unprocessable:
+      description: Eingabe gültig, aber fachlich nicht berechenbar (z. B. PAP für den Zeitraum nicht verfügbar)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Ressource nicht gefunden
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+  schemas:
+    Cents:
+      type: integer
+      format: int64
+      description: Geldbetrag in Cent
+
+    PayPeriod:
+      type: string
+      description: Lohnzahlungszeitraum der Eingabe und der Ergebnisbeträge
+      enum: [MONTHLY, YEARLY]
+
+    TaxClass:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 6
+      description: Lohnsteuerklasse I–VI
+
+    FederalState:
+      type: string
+      description: Bundesland (ISO 3166-2:DE ohne Präfix)
+      enum: [BW, BY, BE, BB, HB, HH, HE, MV, NI, NW, RP, SL, SN, ST, SH, TH]
+
+    HealthInsuranceType:
+      type: string
+      description: |
+        STATUTORY = gesetzlich pflichtversichert,
+        VOLUNTARY_STATUTORY = freiwillig gesetzlich versichert (Arbeitgeber zahlt Zuschuss wie bei Pflichtversicherten),
+        PRIVATE = privat versichert
+      enum: [STATUTORY, VOLUNTARY_STATUTORY, PRIVATE]
+
+    HealthInsurance:
+      type: object
+      required: [type]
+      properties:
+        type:
+          $ref: '#/components/schemas/HealthInsuranceType'
+        additionalContributionRatePercent:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 10
+          description: Kassenindividueller Zusatzbeitrag in Prozent (gesamt, AN+AG). Fehlt er, gilt der durchschnittliche Zusatzbeitrag des Jahres. Bei PRIVATE ignoriert.
+        privateMonthlyPremiumCents:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Monatlicher Gesamtbeitrag zur PKV inkl. privater Pflegepflichtversicherung (nur bei PRIVATE)
+        privateMonthlyCarePremiumCents:
+          type: integer
+          format: int64
+          minimum: 0
+          description: |
+            Davon Anteil private Pflegepflichtversicherung (nur bei PRIVATE). Pflicht, wenn `employerSubsidy = true`,
+            weil die Höchstzuschüsse für KV (§ 257 SGB V) und PV (§ 61 SGB XI) getrennt gelten.
+        employerSubsidy:
+          type: boolean
+          default: true
+          description: Arbeitgeberzuschuss zur PKV nach § 257 SGB V / § 61 SGB XI (nur bei PRIVATE)
+
+    NetSalaryRequest:
+      type: object
+      required: [year, payPeriod, grossCents, taxClass, federalState, healthInsurance]
+      properties:
+        year:
+          type: integer
+          format: int32
+          minimum: 2020
+          maximum: 2027
+        month:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 12
+          description: Abrechnungsmonat. Bestimmt bei unterjährigen Rechtsänderungen den gültigen Rechtsstand. Standard 12.
+        payPeriod:
+          $ref: '#/components/schemas/PayPeriod'
+        grossCents:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 10000000000
+          description: Bruttoarbeitslohn im gewählten Zeitraum in Cent
+        companyCarBenefitMonthlyCents:
+          type: integer
+          format: int64
+          minimum: 0
+          default: 0
+          description: Geldwerter Vorteil (z. B. Firmenwagen) pro Monat in Cent; erhöht Steuer- und SV-Brutto, wird nicht ausgezahlt
+        taxClass:
+          $ref: '#/components/schemas/TaxClass'
+        factor:
+          type: number
+          format: double
+          minimum: 0.001
+          maximum: 0.999
+          description: Faktor beim Faktorverfahren, drei Nachkommastellen. Nur bei Steuerklasse IV zulässig (sonst 400).
+        childAllowanceFactor:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 20
+          multipleOf: 0.5
+          default: 0
+          description: Zahl der Kinderfreibeträge (ZKF), z. B. 0.5, 1, 1.5
+        childrenUnder25:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 20
+          default: 0
+          description: Anzahl der Kinder unter 25 Jahren (Beitragsabschläge Pflegeversicherung ab 07/2023)
+        parent:
+          type: boolean
+          default: false
+          description: |
+            Elterneigenschaft nach § 55 Abs. 3 SGB XI (kein Kinderlosenzuschlag). Wird implizit `true`,
+            wenn `childrenUnder25 > 0` oder `childAllowanceFactor > 0` (Warnung PARENT_IMPLIED).
+        birthYear:
+          type: integer
+          format: int32
+          minimum: 1900
+          maximum: 2015
+          description: |
+            Geburtsjahr. Bestimmt Kinderlosenzuschlag PV (ab Vollendung 23. Lj., nicht für Jahrgänge vor 1940)
+            und Altersentlastungsbetrag (PAP ALTER1/AJAHR). Hat Vorrang vor `age`.
+        birthMonth:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 12
+          description: Geburtsmonat (optional, für monatsgenaue Altersgrenzen; Standard 1)
+        age:
+          type: integer
+          format: int32
+          minimum: 14
+          maximum: 120
+          description: |
+            Alter im Abrechnungsmonat. Nur Fallback, wenn `birthYear` fehlt (Geburtsjahr = Jahr − Alter).
+            Fehlen beide, gilt Alter 30.
+        pensionLegalArea:
+          type: string
+          enum: [WEST, EAST]
+          description: |
+            Rechtskreis der Renten-/Arbeitslosenversicherung (BBG West/Ost bis 2024). Standard aus `federalState`
+            (BB, MV, SN, ST, TH → EAST; BE → WEST mit Hinweis). Ab 2025 ohne Wirkung.
+        churchMember:
+          type: boolean
+          default: false
+        federalState:
+          $ref: '#/components/schemas/FederalState'
+        healthInsurance:
+          $ref: '#/components/schemas/HealthInsurance'
+        pensionInsured:
+          type: boolean
+          default: true
+          description: |
+            Pflichtversichert in der gesetzlichen Rentenversicherung. Bei Minijob bedeutet `false` die Befreiung
+            nach § 6 Abs. 1b SGB VI (kein AN-Eigenanteil, AG-Pauschale bleibt).
+        unemploymentInsured:
+          type: boolean
+          default: true
+          description: Pflichtversichert in der Arbeitslosenversicherung
+        annualTaxAllowanceCents:
+          type: integer
+          format: int64
+          minimum: 0
+          default: 0
+          description: |
+            Steuerfreibetrag laut ELStAM als Jahreswert in Cent. Wird als `LZZFREIB` für den Lohnzahlungszeitraum
+            angesetzt (MONTHLY: Jahreswert / 12, auf volle Cent aufgerundet; YEARLY: Jahreswert) und als `JFREIB`.
+
+    NetSalaryCurveRequest:
+      type: object
+      required: [baseRequest, fromYearlyGrossCents, toYearlyGrossCents, stepYearlyGrossCents]
+      properties:
+        baseRequest:
+          $ref: '#/components/schemas/NetSalaryRequest'
+        fromYearlyGrossCents:
+          type: integer
+          format: int64
+          minimum: 0
+        toYearlyGrossCents:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 100000000
+        stepYearlyGrossCents:
+          type: integer
+          format: int64
+          minimum: 10000
+          description: Schrittweite. `(to − from) / step + 1` darf 1000 nicht überschreiten (sonst 400).
+
+    TaxBreakdown:
+      type: object
+      required: [incomeTaxCents, solidaritySurchargeCents, churchTaxCents, totalCents]
+      properties:
+        incomeTaxCents:
+          type: integer
+          format: int64
+          description: Lohnsteuer (PAP LSTLZZ)
+        solidaritySurchargeCents:
+          type: integer
+          format: int64
+          description: Solidaritätszuschlag (PAP SOLZLZZ)
+        churchTaxCents:
+          type: integer
+          format: int64
+          description: Kirchensteuer = Bemessungsgrundlage (PAP BK) × Satz des Bundeslandes
+        churchTaxRatePercent:
+          type: number
+          format: double
+        churchTaxBaseCents:
+          type: integer
+          format: int64
+          description: Bemessungsgrundlage Kirchensteuer (PAP BK)
+        totalCents:
+          type: integer
+          format: int64
+
+    SocialInsuranceBreakdown:
+      type: object
+      required: [healthCents, careCents, pensionCents, unemploymentCents, totalCents]
+      properties:
+        healthCents:
+          type: integer
+          format: int64
+          description: Krankenversicherung AN-Anteil. Bei PRIVATE 0 (Prämie siehe privatePremiumCents).
+        careCents:
+          type: integer
+          format: int64
+          description: Pflegeversicherung AN-Anteil. Bei PRIVATE 0.
+        privatePremiumCents:
+          type: integer
+          format: int64
+          description: |
+            Bei PRIVATE: Eigenanteil an der PKV-/PPV-Prämie = Prämie − Arbeitgeberzuschuss. Wird hier wie ein Abzug
+            behandelt (in totalCents enthalten), damit Netto vergleichbar ist; siehe payoutCents.
+        pensionCents:
+          type: integer
+          format: int64
+        unemploymentCents:
+          type: integer
+          format: int64
+        totalCents:
+          type: integer
+          format: int64
+
+    AppliedRates:
+      type: object
+      description: Angewandte Arbeitnehmer-Beitragssätze und Bemessungsgrundlagen
+      properties:
+        healthEmployeeRatePercent:
+          type: number
+          format: double
+        careEmployeeRatePercent:
+          type: number
+          format: double
+        pensionEmployeeRatePercent:
+          type: number
+          format: double
+        unemploymentEmployeeRatePercent:
+          type: number
+          format: double
+        healthCareAssessmentBaseCents:
+          type: integer
+          format: int64
+          description: Beitragspflichtiges Entgelt KV/PV (nach BBG bzw. Übergangsbereich)
+        pensionUnemploymentAssessmentBaseCents:
+          type: integer
+          format: int64
+          description: Beitragspflichtiges Entgelt RV/AV (nach BBG bzw. Übergangsbereich)
+        employmentType:
+          type: string
+          enum: [MINIJOB, TRANSITION_ZONE, REGULAR]
+
+    NetSalaryResult:
+      type: object
+      required: [year, month, payPeriod, grossCents, taxes, socialInsurance, netCents, payoutCents, employer, papVersion]
+      properties:
+        year:
+          type: integer
+          format: int32
+        month:
+          type: integer
+          format: int32
+        payPeriod:
+          $ref: '#/components/schemas/PayPeriod'
+        grossCents:
+          type: integer
+          format: int64
+          description: Bruttoarbeitslohn in Geld (ohne geldwerten Vorteil)
+        taxableGrossCents:
+          type: integer
+          format: int64
+          description: Steuer-/SV-Brutto = grossCents + geldwerter Vorteil des Zeitraums
+        taxes:
+          $ref: '#/components/schemas/TaxBreakdown'
+        socialInsurance:
+          $ref: '#/components/schemas/SocialInsuranceBreakdown'
+        netCents:
+          type: integer
+          format: int64
+          description: |
+            Netto = taxableGrossCents − taxes.totalCents − socialInsurance.totalCents
+            (bei PKV ist der Eigenanteil an der Prämie in socialInsurance.totalCents enthalten).
+        payoutCents:
+          type: integer
+          format: int64
+          description: |
+            Auszahlungsbetrag = netCents − geldwerter Vorteil des Zeitraums. Bei PKV gilt die Annahme, dass der
+            Arbeitgeber die Prämie abführt. Zahlt der Arbeitnehmer die Prämie selbst, überweist der Arbeitgeber
+            zusätzlich die volle Prämie (= privatePremiumCents + Arbeitgeberzuschüsse); Hinweis PKV_SELF_PAYER.
+        employer:
+          $ref: '#/components/schemas/EmployerCosts'
+        appliedRates:
+          $ref: '#/components/schemas/AppliedRates'
+        papVersion:
+          type: string
+          description: Verwendeter Programmablaufplan, z. B. Lohnsteuer2026
+        notices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notice'
+
+    Notice:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: |
+            Maschinenlesbarer Hinweis, z. B. PROVISIONAL_PARAMETERS, PARENT_IMPLIED, LEGAL_AREA_ASSUMED,
+            PKV_SELF_PAYER, MINIJOB, TRANSITION_ZONE, YEARLY_WITH_MIDYEAR_CHANGE
+        message:
+          type: string
+
+    EmployerCosts:
+      type: object
+      required: [socialInsuranceCents, totalCostCents]
+      properties:
+        employerSubsidyHealthCents:
+          type: integer
+          format: int64
+          description: Arbeitgeberzuschuss zur PKV (Krankenversicherung)
+        employerSubsidyCareCents:
+          type: integer
+          format: int64
+          description: Arbeitgeberzuschuss zur privaten Pflegepflichtversicherung
+        flatRateTaxCents:
+          type: integer
+          format: int64
+          description: Pauschale Lohnsteuer des Arbeitgebers (Minijob)
+        healthCents:
+          type: integer
+          format: int64
+        careCents:
+          type: integer
+          format: int64
+        pensionCents:
+          type: integer
+          format: int64
+        unemploymentCents:
+          type: integer
+          format: int64
+        socialInsuranceCents:
+          type: integer
+          format: int64
+          description: Arbeitgeberanteile gesamt (ohne Umlagen U1/U2/U3 und Unfallversicherung)
+        totalCostCents:
+          type: integer
+          format: int64
+          description: Brutto + Arbeitgeberanteile
+
+    CurvePoint:
+      type: object
+      required: [yearlyGrossCents, monthly]
+      properties:
+        yearlyGrossCents:
+          type: integer
+          format: int64
+        monthly:
+          $ref: '#/components/schemas/CurvePointAmounts'
+
+    CurvePointAmounts:
+      type: object
+      required: [grossCents, netCents, payoutCents, incomeTaxCents, solidaritySurchargeCents, churchTaxCents, healthCents, careCents, pensionCents, unemploymentCents]
+      properties:
+        grossCents: { type: integer, format: int64 }
+        netCents: { type: integer, format: int64 }
+        payoutCents: { type: integer, format: int64 }
+        privatePremiumCents: { type: integer, format: int64 }
+        employmentType:
+          type: string
+          enum: [MINIJOB, TRANSITION_ZONE, REGULAR]
+        incomeTaxCents: { type: integer, format: int64 }
+        solidaritySurchargeCents: { type: integer, format: int64 }
+        churchTaxCents: { type: integer, format: int64 }
+        healthCents: { type: integer, format: int64 }
+        careCents: { type: integer, format: int64 }
+        pensionCents: { type: integer, format: int64 }
+        unemploymentCents: { type: integer, format: int64 }
+
+    NetSalaryCurve:
+      type: object
+      required: [points, papVersion]
+      properties:
+        papVersion:
+          type: string
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/CurvePoint'
+
+    YearInfo:
+      type: object
+      required: [year, status, papVersions]
+      properties:
+        year:
+          type: integer
+          format: int32
+        status:
+          type: string
+          enum: [AVAILABLE, PARTIAL, UNAVAILABLE]
+          description: PARTIAL = nur für einen Teil der Monate liegt ein PAP vor
+        papVersions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PapVersionInfo'
+        parametersProvisional:
+          type: boolean
+          description: Mindestens eine Rechengröße des Jahres ist vorläufig (noch nicht amtlich verkündet)
+        note:
+          type: string
+
+    PapVersionInfo:
+      type: object
+      required: [name, validFromMonth, validToMonth, available]
+      properties:
+        name:
+          type: string
+          example: Lohnsteuer2026
+        validFromMonth:
+          type: integer
+          format: int32
+        validToMonth:
+          type: integer
+          format: int32
+        available:
+          type: boolean
+        source:
+          type: string
+
+    YearParameters:
+      type: object
+      required: [year, month]
+      properties:
+        year: { type: integer, format: int32 }
+        month: { type: integer, format: int32 }
+        basicAllowanceCents:
+          type: integer
+          format: int64
+          description: Grundfreibetrag (§ 32a EStG)
+        contributionCeilingHealthCareMonthlyCents:
+          type: integer
+          format: int64
+        contributionCeilingPensionMonthlyCents:
+          type: integer
+          format: int64
+          description: BBG RV/AV West bzw. bundeseinheitlich
+        contributionCeilingPensionEastMonthlyCents:
+          type: integer
+          format: int64
+          description: BBG RV/AV Ost (bis 2024)
+        healthGeneralRatePercent: { type: number, format: double }
+        healthAverageAdditionalRatePercent: { type: number, format: double }
+        careRatePercent: { type: number, format: double }
+        careChildlessSurchargePercent: { type: number, format: double }
+        pensionRatePercent: { type: number, format: double }
+        unemploymentRatePercent: { type: number, format: double }
+        careEmployeeRatePercent: { type: number, format: double, description: PV-AN-Satz ohne Zuschlag (außer Sachsen) }
+        careEmployeeRateSaxonyPercent: { type: number, format: double }
+        careChildDiscountPercent: { type: number, format: double, description: Abschlag je Kind ab dem 2. Kind (ab 07/2023) }
+        transitionFactorF: { type: number, format: double, description: Faktor F Übergangsbereich }
+        minijobLimitMonthlyCents: { type: integer, format: int64 }
+        transitionZoneUpperLimitMonthlyCents: { type: integer, format: int64 }
+        maxEmployerSubsidyHealthMonthlyCents: { type: integer, format: int64 }
+        maxEmployerSubsidyCareMonthlyCents: { type: integer, format: int64 }
+        compulsoryInsuranceLimitYearlyCents: { type: integer, format: int64, description: Jahresarbeitsentgeltgrenze (JAEG) }
+        validFrom: { type: string, description: 'Gültig ab (YYYY-MM)' }
+        validTo: { type: string, description: 'Gültig bis (YYYY-MM)' }
+        provisionalFields:
+          type: array
+          items: { type: string }
+          description: Namen der Felder, deren Wert vorläufig ist
+        sources:
+          type: array
+          items:
+            type: string
+
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          description: Maschinenlesbarer Fehlercode, z. B. PAP_NOT_AVAILABLE, VALIDATION_FAILED
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
