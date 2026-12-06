@@ -42,7 +42,7 @@ RUN java -Djarmode=tools -jar app.jar extract --layers --launcher --destination 
 # ---------------------------------------------------------------------------
 # Stage 2: Runtime mit JRE 21, ohne Root-Rechte
 # ---------------------------------------------------------------------------
-FROM eclipse-temurin:21-jre AS runtime
+FROM eclipse-temurin:25-jre AS runtime
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl \
