@@ -1,0 +1,44 @@
+server:
+  port: 8080
+  error:
+    include-stacktrace: never
+
+spring:
+  application:
+    name: steuernator3000-backend
+  mvc:
+    problemdetails:
+      enabled: true
+  jackson:
+    default-property-inclusion: non_null
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+# Swagger UI zeigt die statische Spec api/openapi.yaml (beim Build nach classpath:/static kopiert,
+# ausgeliefert unter /openapi.yaml). Contract First: maßgeblich ist die Datei, nicht ein Code-Scan.
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    url: /openapi.yaml
+    disable-swagger-default-url: true
+  api-docs:
+    # /v3/api-docs (Code-Scan) wird nicht benötigt; bleibt aktiv, weil Swagger UI in springdoc 2.x
+    # an die api-docs-Konfiguration gebunden ist. Die UI verwendet ausschließlich swagger-ui.url.
+    enabled: true
+
+steuernator:
+  cors:
+    # Kommagetrennt überschreibbar, z. B. STEUERNATOR_CORS_ALLOWED_ORIGINS=https://example.org
+    allowed-origins: http://localhost:3000
+
+logging:
+  level:
+    root: INFO
