@@ -1,0 +1,21 @@
+# Build-Kontext ist das Repo-Root (siehe backend/Dockerfile, frontend/Dockerfile)
+.git
+.github
+.idea
+.vscode
+.gradle
+**/.gradle
+**/build
+**/out
+**/node_modules
+**/dist
+**/coverage
+frontend/src/api/generated
+**/.DS_Store
+**/*.log
+.env
+.env.*
+!.env.example
+docker-compose*.yml
+docs
+tools

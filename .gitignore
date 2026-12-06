@@ -1,0 +1,75 @@
+# ---------------------------------------------------------------------------
+# Gradle / Java
+# ---------------------------------------------------------------------------
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+out/
+*.class
+*.log
+hs_err_pid*
+replay_pid*
+.kotlin/
+
+# ---------------------------------------------------------------------------
+# IDEs
+# ---------------------------------------------------------------------------
+# IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+# VS Code (gemeinsame Empfehlungen dürfen eingecheckt werden)
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+# Eclipse / STS
+.classpath
+.project
+.settings/
+bin/
+.factorypath
+.apt_generated/
+
+# ---------------------------------------------------------------------------
+# Betriebssysteme
+# ---------------------------------------------------------------------------
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+Desktop.ini
+
+# ---------------------------------------------------------------------------
+# Frontend / Node
+# ---------------------------------------------------------------------------
+node_modules/
+dist/
+coverage/
+.rsbuild/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.eslintcache
+
+# Generierter API-Client (Contract First, ADR 0001) – wird nie eingecheckt
+frontend/src/api/generated/
+
+# ---------------------------------------------------------------------------
+# Umgebungsvariablen / Geheimnisse
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ---------------------------------------------------------------------------
+# Sonstiges
+# ---------------------------------------------------------------------------
+tmp/
+*.swp
+*~

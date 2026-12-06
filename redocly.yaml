@@ -1,0 +1,24 @@
+# Redocly CLI – Lint-Konfiguration für den API-Contract (api/openapi.yaml)
+# Aufruf lokal: make lint-api   bzw.   npx @redocly/cli@2.87.0 lint
+# CI: Job "openapi-lint" in .github/workflows/ci.yml
+extends:
+  - recommended
+
+apis:
+  steuernator@v1:
+    root: api/openapi.yaml
+
+rules:
+  # Bewusste Abweichungen vom "recommended"-Regelsatz:
+  # - Server-URL http://localhost:8080 ist für die lokale Entwicklung gewollt.
+  no-server-example.com: off
+  # - Die API ist (vorerst) öffentlich und ohne Authentifizierung.
+  security-defined: off
+  # - Lizenz ist proprietär, es gibt keine Lizenz-URL.
+  info-license-strict: off
+
+  # Verschärfungen
+  operation-operationId: error
+  operation-summary: error
+  operation-4xx-response: warn
+  no-unused-components: warn

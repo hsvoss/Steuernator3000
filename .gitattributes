@@ -1,0 +1,50 @@
+# Standard: Textdateien automatisch erkennen und im Repository mit LF speichern
+* text=auto eol=lf
+
+# Quelltexte und Konfiguration explizit als Text mit LF
+*.java       text eol=lf diff=java
+*.kt         text eol=lf
+*.kts        text eol=lf
+*.gradle     text eol=lf
+*.properties text eol=lf
+*.ts         text eol=lf
+*.tsx        text eol=lf
+*.js         text eol=lf
+*.mjs        text eol=lf
+*.cjs        text eol=lf
+*.json       text eol=lf
+*.yaml       text eol=lf
+*.yml        text eol=lf
+*.xml        text eol=lf
+*.md         text eol=lf diff=markdown
+*.css        text eol=lf diff=css
+*.html       text eol=lf diff=html
+*.sh         text eol=lf
+Makefile     text eol=lf
+Dockerfile   text eol=lf
+
+# Gradle-Wrapper: Unix-Skript zwingend LF, Windows-Skripte CRLF
+gradlew      text eol=lf
+*.bat        text eol=crlf
+*.cmd        text eol=crlf
+
+# Binärdateien
+*.jar   binary
+*.class binary
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.ico   binary
+*.webp  binary
+*.pdf   binary
+*.zip   binary
+*.gz    binary
+*.woff  binary
+*.woff2 binary
+*.ttf   binary
+*.eot   binary
+
+# Lockfiles nicht diffen (Review-Rauschen reduzieren)
+package-lock.json -diff linguist-generated=true
+pnpm-lock.yaml    -diff linguist-generated=true
