@@ -1,0 +1,56 @@
+<PAP name="MiniPap2099Big" version="1.0" versionNummer="1.0">
+    <VARIABLES>
+        <!-- Stand: Testdatei -->
+        <INPUTS>
+            <!-- Lohnzahlungszeitraum -->
+            <INPUT name="LZZ" type="int" default="1"/>
+            <!-- Brutto in Cent, ohne default (wie ZKF in alten PAPs) -->
+            <INPUT name="RE4" type="BigDecimal" regex_test="" regex_transform=""/>
+            <INPUT name="f" type="double" default="1.0"/>
+            <!-- Tippfehler wie in Lohnsteuer2026.xml -->
+            <INPUT name="X" type="int" defaul="3"/>
+            <INPUT name="KVZ" type="BigDecimal" default="new BigDecimal(0)" regex_test="^\d+$" regex_transform="x"/>
+        </INPUTS>
+        <OUTPUTS type="STANDARD">
+            <!-- Ergebnis in Cent -->
+            <OUTPUT name="OUT" type="BigDecimal" default="BigDecimal.ZERO"/>
+        </OUTPUTS>
+        <OUTPUTS type="DBA">
+            <OUTPUT name="CNT" type="int" default="0"/>
+        </OUTPUTS>
+        <INTERNALS>
+            <INTERNAL name="TMP" type="BigDecimal" default="new BigDecimal(0)"/>
+        </INTERNALS>
+    </VARIABLES>
+    <CONSTANTS>
+        <!-- Tabelle -->
+        <CONSTANT name="TAB" type="BigDecimal[]" value="{BigDecimal.ZERO,
+                BigDecimal.valueOf (0.5)}"/>
+        <CONSTANT name="ZAHL2" type="BigDecimal" value="new BigDecimal(2)"/>
+    </CONSTANTS>
+    <METHODS>
+        <MAIN>
+            <EXECUTE method="CALC"/>
+            <EVAL exec="CNT = X + 1;"/>
+        </MAIN>
+        <!-- Berechnung, PAP Seite 1 -->
+        <METHOD name="CALC">
+            <IF expr = "LZZ == 1"> <!-- Jahr -->
+                <THEN>
+                    <EVAL exec="TMP = RE4.multiply(TAB[1])"/>
+                    <EVAL exec="OUT = TMP.multiply(BigDecimal.valueOf(f)).setScale(0, BigDecimal.ROUND_DOWN)"/>
+                </THEN>
+                <ELSE>
+                    <IF expr="RE4.compareTo(BigDecimal.ZERO) &gt; 0 &amp;&amp; LZZ &lt; 5">
+                        <THEN>
+                            <EVAL exec="OUT = RE4.multiply(ZAHL2)"/>
+                        </THEN>
+                    </IF>
+                </ELSE>
+            </IF>
+        </METHOD>
+        <METHOD name="EMPTY">
+            <!-- NOP -->
+        </METHOD>
+    </METHODS>
+<script/></PAP>
