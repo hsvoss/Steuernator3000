@@ -1,0 +1,48 @@
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    groups:
+      spring:
+        patterns: ["org.springframework*", "io.spring*", "org.springdoc*"]
+      test:
+        patterns: ["org.junit*", "org.assertj*"]
+    commit-message:
+      prefix: "build(deps)"
+
+  - package-ecosystem: npm
+    directory: "/frontend"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    groups:
+      react:
+        patterns: ["react", "react-dom", "@types/react*"]
+      rsbuild:
+        patterns: ["@rsbuild/*"]
+      lint:
+        patterns: ["eslint*", "@eslint/*", "typescript-eslint", "prettier"]
+      test:
+        patterns: ["vitest", "@vitest/*", "@testing-library/*", "jsdom"]
+    commit-message:
+      prefix: "build(deps)"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "ci(deps)"
+
+  - package-ecosystem: docker
+    directories: ["/backend", "/frontend"]
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "build(deps)"

@@ -1,0 +1,28 @@
+# Lokaler Gesamtstart: docker compose up --build
+#   Frontend: http://localhost:3000  (leitet /api an das Backend weiter)
+#   Backend:  http://localhost:8080  (Swagger UI: /swagger-ui.html)
+name: steuernator3000
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: steuernator3000-backend:local
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: steuernator3000-frontend:local
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
